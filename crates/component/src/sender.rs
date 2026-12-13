@@ -6,6 +6,7 @@
 
 use evento_kurrent::Metadata;
 use serde_json::{Map, Value};
+use unicode_segmentation::UnicodeSegmentation;
 
 pub const ID_FIELD: &str = "SenderId";
 pub const KIND_FIELD: &str = "SenderKind";
@@ -46,7 +47,7 @@ impl Sender {
             data.remove(field);
         }
 
-        let id = id.filter(|id| !id.trim().is_empty() && id.chars().count() <= MAX_LENGTH);
+        let id = id.filter(|id| !id.trim().is_empty() && id.graphemes(true).count() <= MAX_LENGTH);
         let Some(id) = id else {
             return Err(format!(
                 "{ID_FIELD} must be the sender's id as the edge read it, text of 1 to {MAX_LENGTH} characters"
@@ -61,12 +62,12 @@ impl Sender {
                     "{KEY_FIELD} is named only on an agent's command, as the edge writes it for the key that sent it"
                 ));
             }
-            let Some(key) = key.filter(|k| !k.trim().is_empty() && k.chars().count() <= MAX_LENGTH) else {
+            let Some(key) = key.filter(|k| !k.trim().is_empty() && k.graphemes(true).count() <= MAX_LENGTH) else {
                 return Err(format!(
                     "{KEY_FIELD} must be the key's id as the edge read it, text of 1 to {MAX_LENGTH} characters"
                 ));
             };
-            let Some(label) = label.filter(|l| l.chars().count() <= MAX_LENGTH) else {
+            let Some(label) = label.filter(|l| l.graphemes(true).count() <= MAX_LENGTH) else {
                 return Err(format!(
                     "{KEY_LABEL_FIELD} must be the key's label as the edge read it, text of at most {MAX_LENGTH} characters"
                 ));
@@ -116,6 +117,16 @@ mod tests {
         assert_eq!(metadata["sender-kind"], "agent");
         assert_eq!(metadata["sender-key"], "k-1");
         assert_eq!(metadata["sender-key-label"], "ci");
+    }
+
+    #[test]
+    fn a_key_label_is_counted_in_text_elements_as_the_edge_counts_it() {
+        let label = "\u{1f468}\u{200d}\u{1f469}\u{200d}\u{1f467}".repeat(60);
+        let mut payload = json!({"SenderId": "u", "SenderKind": "agent", "SenderKey": "k", "SenderKeyLabel": label});
+        assert!(
+            Sender::lift(&mut payload).is_ok(),
+            "60 text elements, though 300 code points"
+        );
     }
 
     #[test]

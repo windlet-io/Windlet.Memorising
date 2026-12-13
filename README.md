@@ -18,7 +18,7 @@ into `TenantId`.
 | Command | What it does | Events |
 |---|---|---|
 | `remember` | Records one memory of an issue: `MemoryId` (a new lowercase UUID), `Project`, `Issue` (its https URL), `Change` (commit SHAs or pull request URLs), `Kind` (`reasoning`, `dropped`, `review`, `lesson`), `Content` (at most 4,000 characters, Markdown kept), `Tags`, and `Supersedes`, the live memory of the same issue it corrects. | `MemoryRememberedV1`, or `MemoryRefusedV1` |
-| `forget` | Retires one memory of an issue, with a one-line `Reason`; the supersession chain closes over it. | `MemoryForgottenV1` |
+| `forget` | Retires one memory of an issue, with a one-line `Reason`; the supersession chain closes over it. | `MemoryForgottenV1`, or `MemoryRefusedV1` |
 
 A memory is immutable. The same memory sent again changes nothing; another content under a used `MemoryId`, a
 `Supersedes` that names no live memory of the issue, content over the bound, a `forget` of a memory the issue never had
@@ -53,9 +53,9 @@ components write theirs: PascalCase JSON, `$correlationId` (the stream's key) an
 ## Faults
 
 - A message fault (not a CloudEvent, another source, an unknown schema, a payload the schema refuses, a sender the edge
-  never writes, a write to a deleted stream) is dead-lettered to `sbq-windlet-memorising-dlq` through
+  never writes, a deleted stream) is dead-lettered to `sbq-windlet-memorising-dlq` through
   `dlx-sbq-windlet-memorising`, with its reason in the log on one line, naming the field and never its value nor a
-  property the schema does not name. A deleted stream reads as one that is not there. A string's length is counted in
+  property the schema does not name. A string's length (the sender's fields too) is counted in
   text elements, as the edge counts it, so the Worker never refuses what the edge took. A dead-lettered message is never
   replayed.
 - A host fault (the store does not answer, refuses the credentials, or the stream changed under the write) leaves the

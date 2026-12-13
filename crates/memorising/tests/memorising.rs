@@ -262,7 +262,7 @@ async fn a_forget_that_misses_is_told_back_by_its_field() {
 }
 
 #[tokio::test]
-async fn a_deleted_stream_reads_as_one_not_there_and_refuses_the_write() {
+async fn a_deleted_stream_is_dead_lettered() {
     let bed = bed();
     bed.send(remember(json!({}))).await;
     bed.store

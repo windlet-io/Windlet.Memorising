@@ -3,9 +3,7 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 
-use evento_kurrent::{
-    Aggregate, AggregateRoot, CORRELATION_ID_KEY, DomainEvent, DomainRepository, Metadata, RepositoryError,
-};
+use evento_kurrent::{Aggregate, AggregateRoot, CORRELATION_ID_KEY, DomainEvent, DomainRepository, Metadata};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
@@ -192,13 +190,7 @@ async fn run<C: Command, R: DomainRepository>(
         stamped.insert("traceparent".into(), traceparent);
     }
 
-    // A deleted stream reads as one that is not there, as the C# components' store reads it; only
-    // a write to it is refused.
-    let found = match repository.find_by_id::<C::Aggregate>(&id).await {
-        Err(RepositoryError::StreamDeleted(_)) => None,
-        found => found?,
-    };
-    let mut root = match found {
+    let mut root = match repository.find_by_id::<C::Aggregate>(&id).await? {
         Some(root) => root,
         None if command.starts_stream() => AggregateRoot::new(),
         None => {

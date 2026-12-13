@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Forget",
-  "description": "USE THIS WHEN A MEMORY IS WRONG OR SHOULD NOT HAVE BEEN WRITTEN (something secret in it, the wrong issue): retires one memory of an issue in THIS workspace, so recall stops returning it. Send it on the WORKSPACE's route. To correct a memory instead, remember a new one with Supersedes naming it. A forgotten MemoryId is never used again. A memory never remembered, or already forgotten, changes nothing. Produces: MemoryForgottenV1.",
+  "description": "USE THIS WHEN A MEMORY IS WRONG OR SHOULD NOT HAVE BEEN WRITTEN (something secret in it, the wrong issue): retires one memory of an issue in THIS workspace, so recall stops returning it. Send it on the WORKSPACE's route. To correct a memory instead, remember a new one with Supersedes naming it. A forgotten MemoryId is never used again, and one already forgotten changes nothing. A MemoryId this Issue never had (check the Issue's URL as it was remembered) or a Reason out of bounds is told back as MemoryRefusedV1 with the field: recall-memories with status refused lists it. Produces: MemoryForgottenV1, or MemoryRefusedV1.",
   "type": "object",
   "properties": {
     "TenantId": {
