@@ -7,6 +7,12 @@ use evento_kurrent::{Aggregate, CORRELATION_ID_KEY, Metadata};
 use sha2::{Digest, Sha256};
 
 use super::events::{MemorisingEvent, MemoryForgottenV1, MemoryRefusedV1, MemoryRememberedV1};
+use super::text;
+
+/// At most this many text elements in a memory's content.
+pub const MAX_CONTENT: usize = 4_000;
+/// At most this many text elements in the reason a memory is forgotten.
+pub const MAX_REASON: usize = 280;
 
 /// A refusal is told back once per attempt, and at most this many between two accepted commands:
 /// an agent stuck in a loop appends a bounded number of events, then silence until something it
@@ -30,7 +36,7 @@ struct Memory {
     forgotten: bool,
 }
 
-/// What a `remember` says, cleaned and checked, without the issue the stream is keyed by.
+/// What a `remember` says, as it was sent, without the issue the stream is keyed by.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Memo {
     pub memory_id: String,
@@ -117,9 +123,11 @@ impl Aggregate for Memorising {
 }
 
 impl Memorising {
-    /// Records a memory on `issue`. Nothing for the same memory sent again (a redelivery, a
-    /// retried call); a refusal told back for one that cannot be taken.
-    pub fn remember(&self, issue: &str, memo: Memo) -> Option<MemorisingEvent> {
+    /// Records a memory on `issue`, its content cleaned as text an agent wrote. Nothing for the
+    /// same memory sent again (a redelivery, a retried call); a refusal told back for one that
+    /// cannot be taken.
+    pub fn remember(&self, issue: &str, mut memo: Memo) -> Option<MemorisingEvent> {
+        memo.content = text::content(&memo.content);
         let fingerprint = memo.fingerprint();
         let attempt = format!(
             "remember{FIELD_SEPARATOR}{}{FIELD_SEPARATOR}{fingerprint}",
@@ -127,6 +135,27 @@ impl Memorising {
         );
         let refuse =
             |field: &str, reason: String| self.refuse(&memo.memory_id, issue, "remember", field, reason, &attempt);
+        let length = text::characters(&memo.content);
+        if memo.content.is_empty() {
+            return refuse(
+                "Content",
+                "Content is empty once control characters are dropped; write the memory in words.".to_owned(),
+            );
+        }
+        if text::is_date_only(&memo.content) {
+            return refuse(
+                "Content",
+                "Content is only a date; write the memory in words.".to_owned(),
+            );
+        }
+        if length > MAX_CONTENT {
+            return refuse(
+                "Content",
+                format!(
+                    "Content is {length} characters; at most {MAX_CONTENT}. Split it into memories that supersede nothing, one a point."
+                ),
+            );
+        }
         if let Some(known) = self.memories.get(&memo.memory_id) {
             if known.fingerprint == fingerprint {
                 return None;
@@ -167,19 +196,30 @@ impl Memorising {
         }))
     }
 
-    /// A refusal the domain finds in what was sent, told back as the aggregate's other refusals.
-    pub fn refuse_remember(&self, issue: &str, memo: &Memo, field: &str, reason: String) -> Option<MemorisingEvent> {
-        let attempt = format!(
-            "remember{FIELD_SEPARATOR}{}{FIELD_SEPARATOR}{}",
-            memo.memory_id,
-            memo.fingerprint()
-        );
-        self.refuse(&memo.memory_id, issue, "remember", field, reason, &attempt)
-    }
-
-    /// Retires a memory. Nothing for one never remembered here, or already forgotten.
-    pub fn forget(&self, issue: &str, memory_id: &str, reason: String) -> Option<MemorisingEvent> {
-        let memory = self.memories.get(memory_id).filter(|m| !m.forgotten)?;
+    /// Retires a memory, its reason cleaned to one line. Nothing for one already forgotten (a
+    /// redelivery, or a second reason for what is gone already); a refusal told back for a reason
+    /// out of bounds or a memory this issue never had, so a forget that missed is never taken for
+    /// one that landed.
+    pub fn forget(&self, issue: &str, memory_id: &str, reason: &str) -> Option<MemorisingEvent> {
+        let reason = text::line(reason);
+        let attempt = format!("forget{FIELD_SEPARATOR}{memory_id}{FIELD_SEPARATOR}{reason}");
+        let refuse = |field: &str, why: String| self.refuse(memory_id, issue, "forget", field, why, &attempt);
+        let length = text::characters(&reason);
+        if reason.is_empty() || length > MAX_REASON {
+            return refuse(
+                "Reason",
+                format!("Reason is {length} characters once control characters are dropped; write 1 to {MAX_REASON}."),
+            );
+        }
+        let Some(memory) = self.memories.get(memory_id) else {
+            return refuse(
+                "MemoryId",
+                "MemoryId names no memory of this issue: recall-memories with this Issue lists them, and a memory is forgotten on the Issue it was remembered on, its URL as it was sent.".to_owned(),
+            );
+        };
+        if memory.forgotten {
+            return None;
+        }
         Some(MemorisingEvent::Forgotten(MemoryForgottenV1 {
             memory_id: memory_id.to_owned(),
             issue: issue.to_owned(),

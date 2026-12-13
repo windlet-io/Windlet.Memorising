@@ -10,7 +10,6 @@ publish = false
 
 [workspace.dependencies]
 evento-kurrent = { git = "https://github.com/riccardone/Evento.Rust", rev = "aaa1108" }
-indexmap = "2"
 jsonschema = { version = "0.58", default-features = false }
 lapin = { version = "4.13", default-features = false, features = ["tokio"] }
 opentelemetry = { version = "0.33", default-features = false, features = ["trace", "logs"] }

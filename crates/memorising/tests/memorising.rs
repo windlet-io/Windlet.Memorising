@@ -229,11 +229,48 @@ async fn forgetting_a_memory_closes_its_chain() {
 }
 
 #[tokio::test]
-async fn an_issue_nobody_remembered_on_has_nothing_to_forget() {
+async fn a_forget_that_misses_is_told_back_by_its_field() {
     let bed = bed();
-    let handled = bed.worker.process(&forget(FIRST)).await.unwrap();
-    assert_eq!(handled.aggregate_id, None);
-    assert!(bed.store.is_empty(), "no stream is opened");
+    assert_eq!(
+        bed.send(forget(FIRST)).await,
+        ["MemoryRefusedV1"],
+        "an issue nobody remembered on"
+    );
+    let (data, _) = bed.last();
+    assert_eq!(
+        (
+            data["Command"].as_str(),
+            data["Field"].as_str(),
+            data["Subject"].as_str()
+        ),
+        (Some("forget"), Some("MemoryId"), Some(FIRST))
+    );
+    assert!(data["Reason"].as_str().unwrap().contains("recall-memories"), "{data}");
+    assert!(
+        bed.send(forget(FIRST)).await.is_empty(),
+        "the same miss sent again is told once"
+    );
+
+    bed.send(remember(json!({}))).await;
+    assert_eq!(
+        bed.send(request("forget", json!({ "MemoryId": FIRST, "Reason": "\u{0}\u{7} " })))
+            .await,
+        ["MemoryRefusedV1"]
+    );
+    assert_eq!(bed.last().0["Field"], "Reason");
+    assert_eq!(bed.send(forget(FIRST)).await, ["MemoryForgottenV1"]);
+}
+
+#[tokio::test]
+async fn a_deleted_stream_reads_as_one_not_there_and_refuses_the_write() {
+    let bed = bed();
+    bed.send(remember(json!({}))).await;
+    bed.store
+        .delete::<Memorising>(&memories_key(WORKSPACE, ISSUE), Deletion::Hard)
+        .await
+        .unwrap();
+    let why = bed.refused(forget(FIRST)).await;
+    assert!(why.contains("deleted") || why.contains("Deleted"), "{why}");
 }
 
 #[tokio::test]

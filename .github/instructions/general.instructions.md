@@ -15,7 +15,8 @@ rules, and what its reviewer reads with it.
 - A memory is immutable. A correction is a new memory naming the old one in `Supersedes`; `forget` retires one and closes
   its chain. The same command sent again changes nothing.
 - What only the aggregate can see is told back as `MemoryRefusedV1`, bounded: once per attempt, at most ten between two
-  accepted commands. What the schema can say is the schema's, and a payload it refuses is dead-lettered. The attempt is
+  accepted commands. The aggregate decides the text rules (content and reason cleaned and bounded) and a `forget` that
+  hits nothing; a command only maps. What the schema can say is the schema's, and a payload it refuses is dead-lettered. The attempt is
   kept as a hash; refused content never lands on a stream.
 - Who sent a command is metadata, lifted by the Worker; an event never has a sender field.
 - Text from a person or an agent is hostile: NFC, control characters and the BOM dropped, trimmed, measured in text

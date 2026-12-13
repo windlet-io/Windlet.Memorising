@@ -3287,7 +3287,6 @@ version = "0.0.1"
 dependencies = [
  "evento-kurrent",
  "futures-lite",
- "indexmap",
  "jsonschema",
  "lapin",
  "opentelemetry",
@@ -3301,6 +3300,7 @@ dependencies = [
  "tracing",
  "tracing-opentelemetry",
  "tracing-subscriber",
+ "unicode-segmentation",
 ]
 
 [[package]]

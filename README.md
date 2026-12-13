@@ -21,9 +21,10 @@ into `TenantId`.
 | `forget` | Retires one memory of an issue, with a one-line `Reason`; the supersession chain closes over it. | `MemoryForgottenV1` |
 
 A memory is immutable. The same memory sent again changes nothing; another content under a used `MemoryId`, a
-`Supersedes` that names no live memory of the issue, or content over the bound is told back as `MemoryRefusedV1`, once
-per attempt and at most ten times between two accepted commands, the tenth saying it is the last. A forgotten
-`MemoryId` is never used again. A `forget` on an issue nothing was remembered on writes nothing.
+`Supersedes` that names no live memory of the issue, content over the bound, a `forget` of a memory the issue never had
+(an issue nothing was remembered on included) or a `Reason` out of bounds is told back as `MemoryRefusedV1`, once per
+attempt and at most ten times between two accepted commands, the tenth saying it is the last. A forgotten `MemoryId` is
+never used again, and a `forget` of one already forgotten changes nothing.
 
 Who sent a command is never a field: the edge writes it on the payload and the Worker lifts it into every event's
 metadata (`sender-id`, `sender-kind`, and for an agent `sender-key` and `sender-key-label`).
@@ -52,8 +53,11 @@ components write theirs: PascalCase JSON, `$correlationId` (the stream's key) an
 ## Faults
 
 - A message fault (not a CloudEvent, another source, an unknown schema, a payload the schema refuses, a sender the edge
-  never writes) is dead-lettered to `sbq-windlet-memorising-dlq` through `dlx-sbq-windlet-memorising`, with its reason
-  in the log, naming the field and never its value. A dead-lettered message is never replayed.
+  never writes, a write to a deleted stream) is dead-lettered to `sbq-windlet-memorising-dlq` through
+  `dlx-sbq-windlet-memorising`, with its reason in the log on one line, naming the field and never its value nor a
+  property the schema does not name. A deleted stream reads as one that is not there. A string's length is counted in
+  text elements, as the edge counts it, so the Worker never refuses what the edge took. A dead-lettered message is never
+  replayed.
 - A host fault (the store does not answer, refuses the credentials, or the stream changed under the write) leaves the
   message queued, takes no message after it, and stops the process with exit code 1; the restarted host takes it
   again.

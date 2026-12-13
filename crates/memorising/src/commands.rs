@@ -8,12 +8,6 @@ use uuid::Uuid;
 use windlet_component::{Command, Refused};
 
 use crate::domain::aggregate::{Memo, Memorising};
-use crate::domain::text;
-
-/// At most this many text elements in a memory's content.
-pub const MAX_CONTENT: usize = 4_000;
-/// At most this many text elements in the reason a memory is forgotten.
-pub const MAX_REASON: usize = 280;
 
 /// Windlet's namespace for ids derived from a command (Windlet.Fleet's `Deterministic.Namespaces.Commands`).
 const COMMANDS_NAMESPACE: Uuid = Uuid::from_u128(0xb8bfc711_ee0b_4151_a4fd_26a749825f7b);
@@ -61,28 +55,11 @@ impl Command for Remember {
             project: self.project.clone(),
             change: self.change.clone(),
             kind: self.kind.clone(),
-            content: text::content(&self.content),
+            content: self.content.clone(),
             tags: self.tags.clone(),
             supersedes: self.supersedes.clone(),
         };
-        let length = text::characters(&memo.content);
-        let refusal = if memo.content.is_empty() {
-            Some("Content is empty once control characters are dropped; write the memory in words.".to_owned())
-        } else if text::is_date_only(&memo.content) {
-            Some("Content is only a date; write the memory in words.".to_owned())
-        } else if length > MAX_CONTENT {
-            Some(format!(
-                "Content is {length} characters; at most {MAX_CONTENT}. Split it into memories that supersede nothing, one a point."
-            ))
-        } else {
-            None
-        };
-        let state = root.state();
-        let decided = match refusal {
-            Some(reason) => state.refuse_remember(&self.issue, &memo, "Content", reason),
-            None => state.remember(&self.issue, memo),
-        };
-        if let Some(event) = decided {
+        if let Some(event) = root.state().remember(&self.issue, memo) {
             root.raise(event, metadata.clone());
         }
         Ok(())
@@ -111,20 +88,8 @@ impl Command for Forget {
         memories_key(&self.tenant_id, &self.issue)
     }
 
-    /// An issue nobody remembered anything on has nothing to forget.
-    fn starts_stream(&self) -> bool {
-        false
-    }
-
     fn handle(&self, root: &mut AggregateRoot<Memorising>, metadata: &Metadata) -> Result<(), Refused> {
-        let reason = text::line(&self.reason);
-        let length = text::characters(&reason);
-        if reason.is_empty() || length > MAX_REASON {
-            return Err(Refused(format!(
-                "Reason must be 1 to {MAX_REASON} characters once control characters are dropped"
-            )));
-        }
-        if let Some(event) = root.state().forget(&self.issue, &self.memory_id, reason) {
+        if let Some(event) = root.state().forget(&self.issue, &self.memory_id, &self.reason) {
             root.raise(event, metadata.clone());
         }
         Ok(())

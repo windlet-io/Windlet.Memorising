@@ -3,11 +3,13 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 
-use evento_kurrent::{Aggregate, AggregateRoot, CORRELATION_ID_KEY, DomainEvent, DomainRepository, Metadata};
+use evento_kurrent::{
+    Aggregate, AggregateRoot, CORRELATION_ID_KEY, DomainEvent, DomainRepository, Metadata, RepositoryError,
+};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use crate::cloud_event::{CloudEventRequest, correlation_id_of};
+use crate::cloud_event::{CloudEventRequest, correlation_id_of, loggable};
 use crate::fault::Fault;
 use crate::schemas::SchemaCatalogue;
 use crate::sender::Sender;
@@ -100,35 +102,43 @@ impl<R: DomainRepository + 'static> Worker<R> {
         schemas
     }
 
+    /// Validates, maps, loads, decides and saves one command. A dead-letter reason names what
+    /// the sender sent only where it is an id or a name the edge would write (`loggable`): it is
+    /// logged, and the rest may be content.
     pub async fn process(&self, request: &CloudEventRequest) -> Result<Handled, Fault> {
         let refused = |why: String| Fault::Message(why);
+        let request_id = loggable(request.id());
         let Some(schema) = request.data_schema.as_deref() else {
             return Err(refused(format!(
-                "CloudRequest '{}' has no DataSchema: send '<command>/<version>'",
-                request.id()
+                "CloudRequest '{request_id}' has no DataSchema: send '<command>/<version>'"
             )));
         };
         if request.source.as_deref() != Some(self.source.as_str()) {
             return Err(refused(format!(
-                "CloudRequest '{}' has Source '{}': send '{}'",
-                request.id(),
-                request.source.as_deref().unwrap_or_default(),
+                "CloudRequest '{request_id}' has Source '{}': send '{}'",
+                loggable(request.source.as_deref().unwrap_or_default()),
                 self.source
             )));
         }
         let Some(handler) = self.handlers.get(schema) else {
             return Err(refused(format!(
-                "I can't find a mapper for schema:'{schema}' source:'{}'",
+                "I can't find a mapper for schema:'{}' source:'{}'",
+                loggable(schema),
                 self.source
             )));
         };
         let content_type = request.data_content_type.as_deref().unwrap_or_default();
         if !CONTENT_TYPES.contains(&content_type) {
             return Err(refused(format!(
-                "'{schema}' cannot read DataContentType '{content_type}': send application/json"
+                "'{schema}' cannot read DataContentType '{}': send application/json",
+                loggable(content_type)
             )));
         }
-        let mut payload = request.payload().map_err(refused)?;
+        let mut payload = request.payload().map_err(|_| {
+            refused(format!(
+                "CloudRequest '{request_id}' has no Data that reads as a JSON object"
+            ))
+        })?;
         // The id a client named for its command, as the C# scope reads it; else the stream's, once known.
         let named = correlation_id_of(Some(&payload));
         let correlated = named != "unknown";
@@ -137,14 +147,12 @@ impl<R: DomainRepository + 'static> Worker<R> {
         }
         let sender = Sender::lift(&mut payload).map_err(|why| {
             refused(format!(
-                "'{schema}' refused the sender of CloudRequest '{}': {why}",
-                request.id()
+                "'{schema}' refused the sender of CloudRequest '{request_id}': {why}"
             ))
         })?;
         if let Some(refusal) = self.schemas.validate(schema, &payload) {
             return Err(refused(format!(
-                "'{schema}' refused the payload of CloudRequest '{}': {refusal}",
-                request.id()
+                "'{schema}' refused the payload of CloudRequest '{request_id}': {refusal}"
             )));
         }
 
@@ -168,8 +176,9 @@ async fn run<C: Command, R: DomainRepository>(
     mut metadata: Metadata,
     correlated: bool,
 ) -> Result<Handled, Fault> {
+    // What the schema let through reads; serde's own message would repeat a value.
     let command: C = serde_json::from_value(payload)
-        .map_err(|e| Fault::Message(format!("'{}' could not read the payload: {e}", C::SCHEMA)))?;
+        .map_err(|_| Fault::Message(format!("'{}' could not read a payload its schema allowed", C::SCHEMA)))?;
     let id = command.aggregate_id();
     if !correlated {
         record_correlation_id(&id);
@@ -183,7 +192,13 @@ async fn run<C: Command, R: DomainRepository>(
         stamped.insert("traceparent".into(), traceparent);
     }
 
-    let mut root = match repository.find_by_id::<C::Aggregate>(&id).await? {
+    // A deleted stream reads as one that is not there, as the C# components' store reads it; only
+    // a write to it is refused.
+    let found = match repository.find_by_id::<C::Aggregate>(&id).await {
+        Err(RepositoryError::StreamDeleted(_)) => None,
+        found => found?,
+    };
+    let mut root = match found {
         Some(root) => root,
         None if command.starts_stream() => AggregateRoot::new(),
         None => {

@@ -30,6 +30,7 @@ use tracing_subscriber::util::SubscriberInitExt;
 
 pub const CORRELATION_ID_FIELD: &str = "windlet.correlationId";
 pub const COMMAND_TYPE_FIELD: &str = "windlet.commandType";
+pub const CLOUD_EVENT_ID_FIELD: &str = "windlet.cloudEventId";
 
 /// The dependencies' own lines are kept to their errors: what is written is the component's.
 const FILTER: &str = "info,lapin=error,amq_protocol=error,kurrentdb=error,h2=error,hyper=error,hyper_util=error,tonic=error,tower=error,reqwest=error,opentelemetry=error,opentelemetry_sdk=error,opentelemetry_otlp=error";
@@ -62,6 +63,7 @@ impl Telemetry {
                 .with_tracing_span_attributes(TracingSpanAttributes::allowlist([
                     CORRELATION_ID_FIELD,
                     COMMAND_TYPE_FIELD,
+                    CLOUD_EVENT_ID_FIELD,
                 ]))
                 .build()
         });

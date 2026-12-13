@@ -174,21 +174,21 @@ async fn settle<R: DomainRepository + 'static>(
     async {
         let handled = match &request {
             Ok(request) => worker.process(request).await.map(|_| ()),
-            Err(e) => Err(Fault::Message(format!("the message is not a CloudEvent: {e}"))),
+            Err(_) => Err(Fault::Message("the message is not a CloudEvent".to_owned())),
         };
-        let settled = match handled {
-            Ok(()) => {
+        let settled = match disposition(handled) {
+            Disposition::Ack => {
                 channel
                     .basic_ack(delivery.delivery_tag, BasicAckOptions::default())
                     .await
             }
-            Err(Fault::Message(why)) => {
+            Disposition::DeadLetter(why) => {
                 tracing::error!("Dead-lettered: {why}");
                 channel
                     .basic_reject(delivery.delivery_tag, BasicRejectOptions { requeue: false })
                     .await
             }
-            Err(Fault::Host(why)) => {
+            Disposition::Stop(why) => {
                 tracing::error!("Host fault, the message stays queued and the host stops: {why}");
                 return Err(Ended::Faulted(why));
             }
@@ -198,6 +198,32 @@ async fn settle<R: DomainRepository + 'static>(
     }
     .instrument(span)
     .await
+}
+
+/// What becomes of a message, by what handling it answered.
+#[derive(Debug, PartialEq, Eq)]
+enum Disposition {
+    /// Handled, or a no-op: acknowledged.
+    Ack,
+    /// The message's fault: rejected without requeue, so the broker dead-letters it. The reason
+    /// is logged on one line.
+    DeadLetter(String),
+    /// The host's fault: never settled, so the message and those prefetched after it go back
+    /// to the queue when the host stops.
+    Stop(String),
+}
+
+fn disposition(handled: Result<(), Fault>) -> Disposition {
+    match handled {
+        Ok(()) => Disposition::Ack,
+        Err(Fault::Message(why)) => Disposition::DeadLetter(one_line(&why)),
+        Err(Fault::Host(why)) => Disposition::Stop(one_line(&why)),
+    }
+}
+
+/// A reason as one log line: a line break or another control character in it could forge one.
+fn one_line(why: &str) -> String {
+    why.chars().map(|c| if c.is_control() { ' ' } else { c }).collect()
 }
 
 fn header_text(properties: &BasicProperties, key: &str) -> Option<String> {
@@ -220,5 +246,32 @@ async fn shutdown_signal() {
     #[cfg(not(unix))]
     {
         let _ = tokio::signal::ctrl_c().await;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_message_is_acknowledged_only_when_handled() {
+        assert_eq!(disposition(Ok(())), Disposition::Ack);
+        assert_eq!(
+            disposition(Err(Fault::Message("bad".into()))),
+            Disposition::DeadLetter("bad".into())
+        );
+        assert_eq!(
+            disposition(Err(Fault::Host("store down".into()))),
+            Disposition::Stop("store down".into()),
+            "a host fault never settles the message"
+        );
+    }
+
+    #[test]
+    fn a_reason_is_logged_on_one_line() {
+        let Disposition::DeadLetter(why) = disposition(Err(Fault::Message("a\nINFO forged\r".into()))) else {
+            panic!()
+        };
+        assert_eq!(why, "a INFO forged ");
     }
 }
