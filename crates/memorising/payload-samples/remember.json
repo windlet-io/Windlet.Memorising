@@ -10,7 +10,7 @@
     "MemoryId": "0f8e7d6c-5b4a-4392-8170-6f5e4d3c2b1a",
     "Project": "windlet",
     "Issue": "https://git.dotquant.io/Amarcode-Studios/Windlet.Ui/issues/277",
-    "Change": ["aaa1108c6f0b2d1e3a4b5c6d7e8f9a0b1c2d3e4f"],
+    "Change": ["https://git.dotquant.io/Amarcode-Studios/Windlet.Memorising/commit/aaa1108c6f0b2d1e3a4b5c6d7e8f9a0b1c2d3e4f"],
     "Kind": "reasoning",
     "Content": "The stream is keyed by workspace and issue, so a memory and the one it supersedes are decided together.",
     "Tags": ["event-sourcing"],

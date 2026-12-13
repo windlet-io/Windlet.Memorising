@@ -17,7 +17,7 @@ into `TenantId`.
 
 | Command | What it does | Events |
 |---|---|---|
-| `remember` | Records one memory of an issue: `MemoryId` (a new lowercase UUID), `Project`, `Issue` (its https URL), `Change` (commit SHAs or pull request URLs), `Kind` (`reasoning`, `dropped`, `review`, `lesson`), `Content` (at most 4,000 characters, Markdown kept), `Tags`, and `Supersedes`, the live memory of the same issue it corrects. | `MemoryRememberedV1`, or `MemoryRefusedV1` |
+| `remember` | Records one memory of an issue: `MemoryId` (a new lowercase UUID), `Project`, `Issue` (its https URL), `Change` (commit or pull request URLs, each naming its repository; never a bare SHA), `Kind` (`reasoning`, `dropped`, `review`, `lesson`), `Content` (at most 4,000 characters, Markdown kept), `Tags`, and `Supersedes`, the live memory of the same issue it corrects. | `MemoryRememberedV1`, or `MemoryRefusedV1` |
 | `forget` | Retires one memory of an issue, with a one-line `Reason`; the supersession chain closes over it. | `MemoryForgottenV1`, or `MemoryRefusedV1` |
 
 A memory is immutable. The same memory sent again changes nothing; another content under a used `MemoryId`, a
