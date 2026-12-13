@@ -15,6 +15,7 @@ use lapin::options::{
     QueueBindOptions, QueueDeclareOptions,
 };
 use lapin::types::{AMQPValue, FieldTable};
+use lapin::uri::AMQPUri;
 use lapin::{BasicProperties, Channel, Connection, ConnectionProperties, ExchangeKind};
 use tracing::Instrument;
 
@@ -78,8 +79,8 @@ async fn consume<R: DomainRepository + 'static>(
     worker: &Worker<R>,
 ) -> Result<std::convert::Infallible, Ended> {
     let queue = settings.queue_name.as_str();
-    let connection = Connection::connect(
-        &settings.bus_link,
+    let connection = Connection::connect_uri(
+        bus_uri(&settings.bus_link).map_err(Ended::Broker)?,
         ConnectionProperties::default().with_connection_name(queue.into()),
     )
     .await?;
@@ -200,6 +201,17 @@ async fn settle<R: DomainRepository + 'static>(
     .await
 }
 
+/// The broker's link as the C# components' RabbitMQ client reads it: a link whose path is `/` alone
+/// names the default vhost `/`, where the AMQP URI spec reads the empty one, which no broker has.
+fn bus_uri(link: &str) -> Result<AMQPUri, String> {
+    // The parser's own message never repeats the link, nor does this one: it holds a password.
+    let mut uri: AMQPUri = link.parse().map_err(|_| "BUS_LINK is not an AMQP URI".to_owned())?;
+    if uri.vhost.is_empty() {
+        uri.vhost = "/".to_owned();
+    }
+    Ok(uri)
+}
+
 /// What becomes of a message, by what handling it answered.
 #[derive(Debug, PartialEq, Eq)]
 enum Disposition {
@@ -265,6 +277,20 @@ mod tests {
             Disposition::Stop("store down".into()),
             "a host fault never settles the message"
         );
+    }
+
+    #[test]
+    fn a_link_ending_in_a_slash_is_the_default_vhost_as_the_c_sharp_client_reads_it() {
+        for link in [
+            "amqp://u:p@rabbit:5672/",
+            "amqp://u:p@rabbit:5672",
+            "amqp://u:p@rabbit:5672/%2F",
+        ] {
+            assert_eq!(bus_uri(link).unwrap().vhost, "/", "{link}");
+        }
+        assert_eq!(bus_uri("amqp://u:p@rabbit:5672/windlet").unwrap().vhost, "windlet");
+        let refused = bus_uri("not a link with secret").unwrap_err();
+        assert!(!refused.contains("secret"), "{refused}");
     }
 
     #[test]

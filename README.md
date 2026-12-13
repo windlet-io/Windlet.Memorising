@@ -70,7 +70,7 @@ From the environment, the keys every Windlet component uses. The component stops
 | Key | Default | What |
 |---|---|---|
 | `EVENTSTORE_LINK` | required | KurrentDB connection string; a client certificate goes in it as `userCertFile` and `userKeyFile` |
-| `BUS_LINK` | required | RabbitMQ link |
+| `BUS_LINK` | required | RabbitMQ link; a path of `/` alone is the default vhost `/`, as the C# components' client reads it |
 | `QUEUE_NAME` | `sbq-windlet-memorising` | the queue the edge routes `remember` and `forget` to |
 | `EVENT_CATEGORY` | `WindletMemorising` | the streams' category |
 | `CLOUD_REQUEST_SOURCE` | `memorising` | the CloudEvent `Source` taken, the schemas' `x-source` |
