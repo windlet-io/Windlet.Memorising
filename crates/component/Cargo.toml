@@ -1,0 +1,25 @@
+[package]
+name = "windlet-component"
+description = "What every Windlet processing component written in Rust runs on: the CloudEvent commands, their mappers and schemas, the sender, the queue consumer, faults, logs, traces and health"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+evento-kurrent.workspace = true
+indexmap.workspace = true
+jsonschema.workspace = true
+lapin.workspace = true
+opentelemetry.workspace = true
+opentelemetry_sdk.workspace = true
+opentelemetry-otlp.workspace = true
+opentelemetry-appender-tracing.workspace = true
+tracing-opentelemetry.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+futures-lite = "2"

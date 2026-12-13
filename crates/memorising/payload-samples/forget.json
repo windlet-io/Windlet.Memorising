@@ -1,0 +1,14 @@
+{
+  "id": "a1000000-0000-4000-8000-000000000002",
+  "time": "2026-12-13T09:05:00.000Z",
+  "type": "Forget",
+  "source": "memorising",
+  "dataSchema": "forget/1.0",
+  "dataContentType": "application/json",
+  "data": {
+    "TenantId": "a7c3e2f0-1b2d-4e5f-8a9b-0c1d2e3f4a5b",
+    "Issue": "https://git.dotquant.io/Amarcode-Studios/Windlet.Ui/issues/277",
+    "MemoryId": "0f8e7d6c-5b4a-4392-8170-6f5e4d3c2b1a",
+    "Reason": "It named the wrong issue."
+  }
+}

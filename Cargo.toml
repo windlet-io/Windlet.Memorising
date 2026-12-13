@@ -1,0 +1,35 @@
+[workspace]
+resolver = "3"
+members = ["crates/component", "crates/memorising"]
+
+[workspace.package]
+edition = "2024"
+version = "0.0.1"
+license = "Apache-2.0"
+publish = false
+
+[workspace.dependencies]
+evento-kurrent = { git = "https://github.com/riccardone/Evento.Rust", rev = "aaa1108" }
+indexmap = "2"
+jsonschema = { version = "0.58", default-features = false }
+lapin = { version = "4.13", default-features = false, features = ["tokio"] }
+opentelemetry = { version = "0.33", default-features = false, features = ["trace", "logs"] }
+opentelemetry_sdk = { version = "0.33", default-features = false, features = ["trace", "logs"] }
+opentelemetry-otlp = { version = "0.33", default-features = false, features = ["http-proto", "reqwest-blocking-client", "trace", "logs"] }
+opentelemetry-appender-tracing = { version = "0.33", features = ["experimental_span_attributes"] }
+tracing-opentelemetry = "0.34"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+sha2 = "0.10"
+thiserror = "2"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "io-util", "signal", "sync", "time"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["fmt", "env-filter", "registry"] }
+unicode-normalization = "0.1"
+unicode-segmentation = "1"
+uuid = { version = "1", features = ["v4", "v5"] }
+windlet-component = { path = "crates/component" }
+
+[profile.release]
+lto = "thin"
+strip = true

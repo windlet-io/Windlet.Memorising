@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Forget",
+  "description": "USE THIS WHEN A MEMORY IS WRONG OR SHOULD NOT HAVE BEEN WRITTEN (something secret in it, the wrong issue): retires one memory of an issue in THIS workspace, so recall stops returning it. Send it on the WORKSPACE's route. To correct a memory instead, remember a new one with Supersedes naming it. A forgotten MemoryId is never used again. A memory never remembered, or already forgotten, changes nothing. Produces: MemoryForgottenV1.",
+  "type": "object",
+  "properties": {
+    "TenantId": {
+      "type": "string",
+      "pattern": "\\S",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "The workspace's id: the route this is sent on, written by the platform when it is left out."
+    },
+    "Issue": {
+      "type": "string",
+      "pattern": "^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?/[A-Za-z0-9._~-]+/[A-Za-z0-9._~-]+/(issues|pulls|pull)/[1-9][0-9]{0,9}$(?!\\n)",
+      "maxLength": 512,
+      "description": "The issue's https URL, as the memory was remembered on."
+    },
+    "MemoryId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$(?!\\n)",
+      "description": "The memory to retire."
+    },
+    "Reason": {
+      "type": "string",
+      "pattern": "\\S",
+      "minLength": 1,
+      "maxLength": 280,
+      "description": "Why it is retired, in one line."
+    }
+  },
+  "required": ["Issue", "MemoryId", "Reason"],
+  "additionalProperties": false,
+  "x-source": "memorising",
+  "x-scope": "tenant",
+  "x-workspace": "workspace"
+}
