@@ -9,7 +9,7 @@ license = "Apache-2.0"
 publish = false
 
 [workspace.dependencies]
-evento-kurrent = { git = "https://github.com/riccardone/Evento.Rust", rev = "aaa1108" }
+evento-kurrent = { git = "https://github.com/riccardone/Evento.Rust", tag = "v0.1.0" }
 jsonschema = { version = "0.58", default-features = false }
 lapin = { version = "4.13", default-features = false, features = ["tokio"] }
 opentelemetry = { version = "0.33", default-features = false, features = ["trace", "logs"] }

@@ -623,7 +623,7 @@ dependencies = [
 [[package]]
 name = "evento-kurrent"
 version = "0.1.0"
-source = "git+https://github.com/riccardone/Evento.Rust?rev=aaa1108#aaa1108af1fe7b8fb6b0cb734ee9850b14b7b6b3"
+source = "git+https://github.com/riccardone/Evento.Rust?tag=v0.1.0#aaa1108af1fe7b8fb6b0cb734ee9850b14b7b6b3"
 dependencies = [
  "base64 0.22.1",
  "bytes",
