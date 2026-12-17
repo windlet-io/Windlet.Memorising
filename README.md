@@ -2,7 +2,7 @@
 
 The memories behind each issue's change: what was reasoned, what was dropped and why, what a review found, and the
 lessons learnt. Agents record them in a workspace as they work, and read them back by issue, project, kind or tag
-(Windlet.Ui#277). One workspace serves every platform it works on (Windlet, DotQuant, Sudio, best-peer, SoccerSquad,
+(Windlet.Ui#277). One workspace serves every platform it works on (Windlet, DotQuant, Sudio, windlet-node, SoccerSquad,
 Remundo); `Project` keeps them apart.
 
 It is a processing component (`Windlet.Api/ARCHITECTURE.md`), the first written in Rust. It only records: no clock, no
